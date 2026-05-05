@@ -29,13 +29,14 @@ ARCHITECTURE rtl OF jac_point_double IS
         M6_WAIT,
         SETTLE3, SETTLE4, SETTLE5,
         M7_WAIT, M8_WAIT,
-        SETTLE6, OUT_ST, DONE_ST
+        SETTLE6, SETTLE7, OUT_ST, DONE_ST
     );
     SIGNAL state : state_t;
 
     SIGNAL x1_r, y1_r, z1_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL delta_r, gamma_r, beta_r, prod_r, alpha_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL alpha_sq_r, yz_sq_r, gamma_sq_r, alpha_term_r : UNSIGNED(W-1 DOWNTO 0);
+    SIGNAL beta4_r, gamma4_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL x3_r, y3_r, z3_r : UNSIGNED(W-1 DOWNTO 0);
 
     SIGNAL m_start : STD_LOGIC;
@@ -64,7 +65,7 @@ BEGIN
 
     ADD_BETA2  : ENTITY work.fp_mod_add PORT MAP (beta_r, beta_r, beta2);
     ADD_BETA4  : ENTITY work.fp_mod_add PORT MAP (beta2, beta2, beta4);
-    ADD_BETA8  : ENTITY work.fp_mod_add PORT MAP (beta4, beta4, beta8);
+    ADD_BETA8  : ENTITY work.fp_mod_add PORT MAP (beta4_r, beta4_r, beta8);
 
     ADD_YZ     : ENTITY work.fp_mod_add PORT MAP (y1_r, z1_r, yz_comb);
 
@@ -72,11 +73,11 @@ BEGIN
     SUB_Z3         : ENTITY work.fp_mod_sub PORT MAP (yzsq_minus_gamma, delta_r, z3_comb);
 
     SUB_X3     : ENTITY work.fp_mod_sub PORT MAP (alpha_sq_r, beta8, x3_comb);
-    SUB_TERM   : ENTITY work.fp_mod_sub PORT MAP (beta4, x3_r, term_comb);
+    SUB_TERM   : ENTITY work.fp_mod_sub PORT MAP (beta4_r, x3_r, term_comb);
 
     ADD_GAMMA2 : ENTITY work.fp_mod_add PORT MAP (gamma_sq_r, gamma_sq_r, gamma2);
     ADD_GAMMA4 : ENTITY work.fp_mod_add PORT MAP (gamma2, gamma2, gamma4);
-    ADD_GAMMA8 : ENTITY work.fp_mod_add PORT MAP (gamma4, gamma4, gamma8);
+    ADD_GAMMA8 : ENTITY work.fp_mod_add PORT MAP (gamma4_r, gamma4_r, gamma8);
 
     SUB_Y3     : ENTITY work.fp_mod_sub PORT MAP (alpha_term_r, gamma8, y3_comb);
 
@@ -89,6 +90,7 @@ BEGIN
             prod_r <= (OTHERS => '0'); alpha_r <= (OTHERS => '0');
             alpha_sq_r <= (OTHERS => '0'); yz_sq_r <= (OTHERS => '0');
             gamma_sq_r <= (OTHERS => '0'); alpha_term_r <= (OTHERS => '0');
+            beta4_r <= (OTHERS => '0'); gamma4_r <= (OTHERS => '0');
             x3_r <= (OTHERS => '0'); y3_r <= (OTHERS => '0'); z3_r <= (OTHERS => '0');
             m_start <= '0'; mul_a <= (OTHERS => '0'); mul_b <= (OTHERS => '0');
             done <= '0';
@@ -137,6 +139,7 @@ BEGIN
 
                 WHEN SETTLE2 =>
                     alpha_r <= alpha_comb;
+                    beta4_r <= beta4;
                     mul_a <= alpha_comb; mul_b <= alpha_comb; m_start <= '1';
                     state <= M5_WAIT;
 
@@ -179,6 +182,10 @@ BEGIN
                     END IF;
 
                 WHEN SETTLE6 =>
+                    gamma4_r <= gamma4;
+                    state <= SETTLE7;
+
+                WHEN SETTLE7 =>
                     y3_r <= y3_comb;
                     state <= OUT_ST;
 

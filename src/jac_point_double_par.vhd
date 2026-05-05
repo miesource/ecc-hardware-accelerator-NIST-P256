@@ -34,6 +34,7 @@ ARCHITECTURE rtl OF jac_point_double_par IS
     SIGNAL delta_r, gamma_r, yzsq_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL beta_r, prod_r, gammasq_r, alpha_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL alphasq_r, alphaterm_r : UNSIGNED(W-1 DOWNTO 0);
+    SIGNAL beta4_r, gamma4_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL x3_r, y3_r, z3_r : UNSIGNED(W-1 DOWNTO 0);
 
     SIGNAL m_start : STD_LOGIC;
@@ -67,14 +68,14 @@ BEGIN
 
     ADD_BETA2 : ENTITY work.fp_mod_add PORT MAP (beta_r, beta_r, beta2);
     ADD_BETA4 : ENTITY work.fp_mod_add PORT MAP (beta2, beta2, beta4);
-    ADD_BETA8 : ENTITY work.fp_mod_add PORT MAP (beta4, beta4, beta8);
+    ADD_BETA8 : ENTITY work.fp_mod_add PORT MAP (beta4_r, beta4_r, beta8);
 
     SUB_X3   : ENTITY work.fp_mod_sub PORT MAP (alphasq_r, beta8, x3_comb);
-    SUB_TERM : ENTITY work.fp_mod_sub PORT MAP (beta4, x3_r, term_comb);
+    SUB_TERM : ENTITY work.fp_mod_sub PORT MAP (beta4_r, x3_r, term_comb);
 
     ADD_GAMMA2 : ENTITY work.fp_mod_add PORT MAP (gammasq_r, gammasq_r, gamma2);
     ADD_GAMMA4 : ENTITY work.fp_mod_add PORT MAP (gamma2, gamma2, gamma4);
-    ADD_GAMMA8 : ENTITY work.fp_mod_add PORT MAP (gamma4, gamma4, gamma8);
+    ADD_GAMMA8 : ENTITY work.fp_mod_add PORT MAP (gamma4_r, gamma4_r, gamma8);
 
     SUB_Y3 : ENTITY work.fp_mod_sub PORT MAP (alphaterm_r, gamma8, y3_comb);
 
@@ -89,6 +90,7 @@ BEGIN
             delta_r <= ZERO; gamma_r <= ZERO; yzsq_r <= ZERO;
             beta_r <= ZERO; prod_r <= ZERO; gammasq_r <= ZERO;
             alpha_r <= ZERO; alphasq_r <= ZERO; alphaterm_r <= ZERO;
+            beta4_r <= ZERO; gamma4_r <= ZERO;
             x3_r <= ZERO; y3_r <= ZERO; z3_r <= ZERO;
             m_start <= '0';
             m0a <= ZERO; m0b <= ZERO; m1a <= ZERO; m1b <= ZERO;
@@ -137,6 +139,8 @@ BEGIN
 
                 WHEN SETTLE_ALPHA =>
                     alpha_r <= alpha_comb;
+                    beta4_r <= beta4;
+                    gamma4_r <= gamma4;
                     m0a <= alpha_comb; m0b <= alpha_comb;
                     m1a <= ZERO; m1b <= ZERO;
                     m2a <= ZERO; m2b <= ZERO;
