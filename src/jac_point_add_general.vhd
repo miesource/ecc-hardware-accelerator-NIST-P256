@@ -24,10 +24,10 @@ ARCHITECTURE rtl OF jac_point_add_general IS
 
     TYPE state_t IS (
         IDLE, BATCH0_WAIT, SETTLE0,
-        BATCH1_WAIT, SETTLE1,
-        BATCH2_WAIT, SETTLE2,
-        BATCH3_WAIT, SETTLE3, SETTLE4,
-        BATCH4_WAIT,
+        BATCH1_WAIT, SETTLE1, SETTLE1B,
+        BATCH2_WAIT, SETTLE2, SETTLE2B,
+        BATCH3_WAIT, SETTLE3, SETTLE3B, SETTLE4,
+        BATCH4_WAIT, SETTLE5,
         OUT_ST, DONE_ST
     );
     SIGNAL state : state_t;
@@ -40,6 +40,9 @@ ARCHITECTURE rtl OF jac_point_add_general IS
     SIGNAL j_r, v_r, rsq_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL y3a_r, y3b_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL x3_r, y3_r : UNSIGNED(W-1 DOWNTO 0);
+
+    SIGNAL zdiff1_r, h_comb_r, r_partial_r : UNSIGNED(W-1 DOWNTO 0);
+    SIGNAL x3_partial_r, two_v_r, y3b_double_r : UNSIGNED(W-1 DOWNTO 0);
 
     SIGNAL m_start : STD_LOGIC;
     SIGNAL m0a, m0b, m0p, m1a, m1b, m1p, m2a, m2b, m2p, m3a, m3b, m3p : UNSIGNED(W-1 DOWNTO 0);
@@ -68,22 +71,22 @@ BEGIN
     ADD_Z1_PLUS_Z2 : ENTITY work.fp_mod_add PORT MAP (z1_in, z2_in, z1_plus_z2);
 
     SUB_H       : ENTITY work.fp_mod_sub PORT MAP (u2_r, u1_r, h_comb);
-    ADD_H_DBL   : ENTITY work.fp_mod_add PORT MAP (h_comb, h_comb, h_double);
+    ADD_H_DBL   : ENTITY work.fp_mod_add PORT MAP (h_comb_r, h_comb_r, h_double);
 
     SUB_ZDIFF1  : ENTITY work.fp_mod_sub PORT MAP (zzsq_r, z1z1_r, zdiff1);
-    SUB_ZDIFF   : ENTITY work.fp_mod_sub PORT MAP (zdiff1, z2z2_r, zdiff_comb);
+    SUB_ZDIFF   : ENTITY work.fp_mod_sub PORT MAP (zdiff1_r, z2z2_r, zdiff_comb);
 
     SUB_R_PART  : ENTITY work.fp_mod_sub PORT MAP (s2_r, s1_r, r_partial);
-    ADD_R       : ENTITY work.fp_mod_add PORT MAP (r_partial, r_partial, r_comb);
+    ADD_R       : ENTITY work.fp_mod_add PORT MAP (r_partial_r, r_partial_r, r_comb);
 
     ADD_TWO_V   : ENTITY work.fp_mod_add PORT MAP (v_r, v_r, two_v);
     SUB_X3_PART : ENTITY work.fp_mod_sub PORT MAP (rsq_r, j_r, x3_partial);
-    SUB_X3      : ENTITY work.fp_mod_sub PORT MAP (x3_partial, two_v, x3_comb);
+    SUB_X3      : ENTITY work.fp_mod_sub PORT MAP (x3_partial_r, two_v_r, x3_comb);
 
     SUB_V_X3    : ENTITY work.fp_mod_sub PORT MAP (v_r, x3_r, v_minus_x3);
 
     ADD_Y3B_DBL : ENTITY work.fp_mod_add PORT MAP (y3b_r, y3b_r, y3b_double);
-    SUB_Y3      : ENTITY work.fp_mod_sub PORT MAP (y3a_r, y3b_double, y3_comb);
+    SUB_Y3      : ENTITY work.fp_mod_sub PORT MAP (y3a_r, y3b_double_r, y3_comb);
 
     PROCESS (clk, rst_n)
     BEGIN
@@ -96,6 +99,8 @@ BEGIN
             s1_r <= ZERO; s2_r <= ZERO; i_r <= ZERO; z3_r <= ZERO;
             j_r <= ZERO; v_r <= ZERO; rsq_r <= ZERO;
             y3a_r <= ZERO; y3b_r <= ZERO; x3_r <= ZERO; y3_r <= ZERO;
+            zdiff1_r <= ZERO; h_comb_r <= ZERO; r_partial_r <= ZERO;
+            x3_partial_r <= ZERO; two_v_r <= ZERO; y3b_double_r <= ZERO;
             m_start <= '0';
             m0a <= ZERO; m0b <= ZERO; m1a <= ZERO; m1b <= ZERO;
             m2a <= ZERO; m2b <= ZERO; m3a <= ZERO; m3b <= ZERO;
@@ -129,6 +134,7 @@ BEGIN
                     m1a <= x2_r; m1b <= z1z1_r;
                     m2a <= z2_r; m2b <= z2z2_r;
                     m3a <= z1_r; m3b <= z1z1_r;
+                    zdiff1_r <= zdiff1;
                     m_start <= '1';
                     state <= BATCH1_WAIT;
 
@@ -139,10 +145,14 @@ BEGIN
                     END IF;
 
                 WHEN SETTLE1 =>
+                    h_comb_r <= h_comb;
+                    state <= SETTLE1B;
+
+                WHEN SETTLE1B =>
                     m0a <= y1_r; m0b <= z2cubed_r;
                     m1a <= y2_r; m1b <= z1cubed_r;
                     m2a <= h_double; m2b <= h_double;
-                    m3a <= zdiff_comb; m3b <= h_comb;
+                    m3a <= zdiff_comb; m3b <= h_comb_r;
                     m_start <= '1';
                     state <= BATCH2_WAIT;
 
@@ -155,6 +165,10 @@ BEGIN
                 WHEN SETTLE2 =>
                     m0a <= h_comb; m0b <= i_r;
                     m1a <= u1_r; m1b <= i_r;
+                    r_partial_r <= r_partial;
+                    state <= SETTLE2B;
+
+                WHEN SETTLE2B =>
                     m2a <= r_comb; m2b <= r_comb;
                     m3a <= ZERO; m3b <= ZERO;
                     m_start <= '1';
@@ -167,6 +181,11 @@ BEGIN
                     END IF;
 
                 WHEN SETTLE3 =>
+                    x3_partial_r <= x3_partial;
+                    two_v_r <= two_v;
+                    state <= SETTLE3B;
+
+                WHEN SETTLE3B =>
                     x3_r <= x3_comb;
                     state <= SETTLE4;
 
@@ -181,8 +200,12 @@ BEGIN
                 WHEN BATCH4_WAIT =>
                     IF m_done0 = '1' THEN
                         y3a_r <= m0p; y3b_r <= m1p;
-                        state <= OUT_ST;
+                        state <= SETTLE5;
                     END IF;
+
+                WHEN SETTLE5 =>
+                    y3b_double_r <= y3b_double;
+                    state <= OUT_ST;
 
                 WHEN OUT_ST =>
                     y3_r <= y3_comb;

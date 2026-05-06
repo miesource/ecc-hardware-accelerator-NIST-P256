@@ -23,7 +23,7 @@ ARCHITECTURE rtl OF jac_point_double_par IS
 
     TYPE state_t IS (
         IDLE, BATCH0_WAIT, SETTLE0,
-        BATCH1_WAIT, SETTLE_ALPHA,
+        BATCH1_WAIT, SETTLE_ALPHA_PRE, SETTLE_ALPHA,
         BATCH2_WAIT, SETTLE_X3, SETTLE_TERM,
         BATCH3_WAIT, SETTLE_Y3,
         OUT_ST, DONE_ST
@@ -35,6 +35,8 @@ ARCHITECTURE rtl OF jac_point_double_par IS
     SIGNAL beta_r, prod_r, gammasq_r, alpha_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL alphasq_r, alphaterm_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL beta4_r, gamma4_r : UNSIGNED(W-1 DOWNTO 0);
+    SIGNAL prod2_r, beta2_r, gamma2_r : UNSIGNED(W-1 DOWNTO 0);
+    SIGNAL beta8_r, gamma8_r, z3_partial_r : UNSIGNED(W-1 DOWNTO 0);
     SIGNAL x3_r, y3_r, z3_r : UNSIGNED(W-1 DOWNTO 0);
 
     SIGNAL m_start : STD_LOGIC;
@@ -64,23 +66,23 @@ BEGIN
     ADD_YZ             : ENTITY work.fp_mod_add PORT MAP (y1_r, z1_r, yz_comb);
 
     ADD_PROD2 : ENTITY work.fp_mod_add PORT MAP (prod_r, prod_r, prod2);
-    ADD_ALPHA : ENTITY work.fp_mod_add PORT MAP (prod2, prod_r, alpha_comb);
+    ADD_ALPHA : ENTITY work.fp_mod_add PORT MAP (prod2_r, prod_r, alpha_comb);
 
     ADD_BETA2 : ENTITY work.fp_mod_add PORT MAP (beta_r, beta_r, beta2);
-    ADD_BETA4 : ENTITY work.fp_mod_add PORT MAP (beta2, beta2, beta4);
+    ADD_BETA4 : ENTITY work.fp_mod_add PORT MAP (beta2_r, beta2_r, beta4);
     ADD_BETA8 : ENTITY work.fp_mod_add PORT MAP (beta4_r, beta4_r, beta8);
 
-    SUB_X3   : ENTITY work.fp_mod_sub PORT MAP (alphasq_r, beta8, x3_comb);
+    SUB_X3   : ENTITY work.fp_mod_sub PORT MAP (alphasq_r, beta8_r, x3_comb);
     SUB_TERM : ENTITY work.fp_mod_sub PORT MAP (beta4_r, x3_r, term_comb);
 
     ADD_GAMMA2 : ENTITY work.fp_mod_add PORT MAP (gammasq_r, gammasq_r, gamma2);
-    ADD_GAMMA4 : ENTITY work.fp_mod_add PORT MAP (gamma2, gamma2, gamma4);
+    ADD_GAMMA4 : ENTITY work.fp_mod_add PORT MAP (gamma2_r, gamma2_r, gamma4);
     ADD_GAMMA8 : ENTITY work.fp_mod_add PORT MAP (gamma4_r, gamma4_r, gamma8);
 
-    SUB_Y3 : ENTITY work.fp_mod_sub PORT MAP (alphaterm_r, gamma8, y3_comb);
+    SUB_Y3 : ENTITY work.fp_mod_sub PORT MAP (alphaterm_r, gamma8_r, y3_comb);
 
     SUB_Z3_PARTIAL : ENTITY work.fp_mod_sub PORT MAP (yzsq_r, gamma_r, z3_partial);
-    SUB_Z3         : ENTITY work.fp_mod_sub PORT MAP (z3_partial, delta_r, z3_comb);
+    SUB_Z3         : ENTITY work.fp_mod_sub PORT MAP (z3_partial_r, delta_r, z3_comb);
 
     PROCESS (clk, rst_n)
     BEGIN
@@ -91,6 +93,8 @@ BEGIN
             beta_r <= ZERO; prod_r <= ZERO; gammasq_r <= ZERO;
             alpha_r <= ZERO; alphasq_r <= ZERO; alphaterm_r <= ZERO;
             beta4_r <= ZERO; gamma4_r <= ZERO;
+            prod2_r <= ZERO; beta2_r <= ZERO; gamma2_r <= ZERO;
+            beta8_r <= ZERO; gamma8_r <= ZERO; z3_partial_r <= ZERO;
             x3_r <= ZERO; y3_r <= ZERO; z3_r <= ZERO;
             m_start <= '0';
             m0a <= ZERO; m0b <= ZERO; m1a <= ZERO; m1b <= ZERO;
@@ -134,8 +138,14 @@ BEGIN
                         prod_r <= m1p;
                         gammasq_r <= m2p;
                         yzsq_r <= m3p;
-                        state <= SETTLE_ALPHA;
+                        state <= SETTLE_ALPHA_PRE;
                     END IF;
+
+                WHEN SETTLE_ALPHA_PRE =>
+                    prod2_r <= prod2;
+                    beta2_r <= beta2;
+                    gamma2_r <= gamma2;
+                    state <= SETTLE_ALPHA;
 
                 WHEN SETTLE_ALPHA =>
                     alpha_r <= alpha_comb;
@@ -149,6 +159,9 @@ BEGIN
                     state <= BATCH2_WAIT;
 
                 WHEN BATCH2_WAIT =>
+                    beta8_r <= beta8;
+                    gamma8_r <= gamma8;
+                    z3_partial_r <= z3_partial;
                     IF m_done0 = '1' THEN
                         alphasq_r <= m0p;
                         state <= SETTLE_X3;
